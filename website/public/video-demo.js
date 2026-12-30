@@ -16,6 +16,12 @@
   const root = document.createElement('div');
   root.id = 'video-demo-root';
   dashboardRoot.parentElement.insertBefore(root, dashboardRoot);
+  const isDirectionDashboard = Boolean(document.querySelector('#admin-app'));
+  const initialView = location.hash.match(/^#\/direction\/([a-z]+)$/)?.[1] || 'dashboard';
+  root.hidden = isDirectionDashboard && initialView !== 'dashboard';
+  window.setSmartSchoolVideoDemoView = view => {
+    if (isDirectionDashboard) root.hidden = view !== 'dashboard';
+  };
 
   let profile = null;
   let channel = null;

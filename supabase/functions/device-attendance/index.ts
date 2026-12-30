@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 
 const url = Deno.env.get('SUPABASE_URL') || '';
 const testMode = Deno.env.get('SMART_SCHOOL_TEST_MODE') === 'true';
-if (!testMode || url.includes('dnkaxkxncgnrgijrmstx') || url.includes('mounaelkhattar2-stack')) throw new Error('TEST-only backend configuration required.');
+if (!testMode || url !== 'https://exqhvfcgdiboilmnptvc.supabase.co') throw new Error('Exact TEST project configuration required.');
 const publicKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -90,7 +90,7 @@ Deno.serve(async (req: Request) => {
     if (deviceError || profileError) return reply(503, { error: 'LOOKUP_UNAVAILABLE' }, requestId);
     if (!device?.class_id || profile) return reply(403, { error: 'DEVICE_NOT_AUTHORIZED' }, requestId);
     if (device.configuration_version !== configuration_version) return reply(409, { error: 'CONFIGURATION_CHANGED', message_key: 'CONFIGURATION_CHANGED_REVIEW' }, requestId);
-    const { data, error } = await admin.rpc('service_submit_device_attendance', {
+    const { data, error } = await admin.rpc('service_submit_video_demo_attendance', {
       p_auth_user_id: user.id, p_device_id: device_id, p_template_id: template_id,
       p_event_id: event_id, p_scanned_at: scanned_at, p_configuration_version: configuration_version,
     });
@@ -104,11 +104,11 @@ Deno.serve(async (req: Request) => {
       if (mapRow?.student_id) {
         const { data: stu } = await admin.from('students').select('full_name').eq('student_id', mapRow.student_id).maybeSingle();
         if (stu?.full_name) {
-          student_first_name = String(stu.full_name).trim().split(/\s+/)[0].toUpperCase().slice(0, 15);
+          student_first_name = String(stu.full_name).trim().toUpperCase().slice(0, 15);
         }
       }
     }
-    const status = data.message_key === 'RATE_LIMITED' ? 429 : (data.message_key === 'CONFIGURATION_CHANGED_REVIEW' || data.permanent_error || data.result === 'REVIEW_REQUIRED') ? 409 : 200;
+    const status = data.message_key === 'RATE_LIMITED' ? 429 : (data.message_key === 'CONFIGURATION_CHANGED_REVIEW' || data.permanent_error) ? 409 : 200;
     return reply(status, { ...data, ...(student_first_name ? { student_first_name } : {}) }, requestId);
   } catch {
     return reply(503, { error: 'SERVICE_UNAVAILABLE' }, requestId);

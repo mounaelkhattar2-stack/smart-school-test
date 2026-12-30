@@ -26,6 +26,9 @@ static uint8_t infoPage=0;
 static bool scanLatched=false;
 static uint32_t lastIdleRefresh=0;
 static uint32_t lastEventAt=0;
+static uint8_t demoFeedbackStage=0;
+static uint32_t demoFeedbackAt=0;
+static char demoFeedbackKey[32]={};
 static uint32_t lastSensorErrorUiAt=0;
 static EnrollmentRequest pending={false,0,nullptr,nullptr};
 static uint8_t armedDeleteId=0;
@@ -150,30 +153,15 @@ static const char *enrollmentResultLabel(FingerprintEnrollmentResult result){
 
 static void showIdle(){
   if(!display.ready())return;
-#if BACKEND_MODE_MOCK
-  if(!rtc.ready()){display.displayShowIdle("HORLOGE A REGLER",backend.modeLabelFrench());return;}
-  DateTime now=rtc.now();static const char *days[]={"Dim","Lun","Mar","Mer","Jeu","Ven","Sam"};
-  char row1[32];snprintf(row1,sizeof(row1),"%s %02u/%02u %02u:%02u",days[now.dayOfTheWeek()],now.day(),now.month(),now.hour(),now.minute());
-  Lesson lesson;uint8_t idx=0;char row2[48];
-  if(schedule.getCurrentOrNext(now,lesson,idx))snprintf(row2,sizeof(row2),"%s %02uh%02u",lesson.subject,lesson.endMinute/60,lesson.endMinute%60);
-  else snprintf(row2,sizeof(row2),"AUCUN COURS PREVU");
-#else
-  char row1[32];char row2[48];
-  const uint32_t utc=rtc.utcNow();
-  if(utc){
-    const time_t t=utc;struct tm tm{};gmtime_r(&t,&tm);
-    static const char *days[]={"Dim","Lun","Mar","Mer","Jeu","Ven","Sam"};
-    snprintf(row1,sizeof(row1),"%s %02d/%02d %02d:%02d",days[tm.tm_wday],tm.tm_mday,tm.tm_mon+1,tm.tm_hour,tm.tm_min);
-    backend.formatIdleScheduleLine(utc,row2,sizeof(row2));
-  }else{
-    snprintf(row1,sizeof(row1),"SMART SCHOOL");
-    snprintf(row2,sizeof(row2),"HORLOGE: SYNC...");
-  }
-#endif
-  display.displayShowIdle(row1,row2);
+  display.displayShowIdle("POSEZ VOTRE","DOIGT");
 }
 
 static void finishFeedback(bool success){hardware.setLeds(success,!success);hardware.updateBuzzer();lastEventAt=millis();}
+static void showDemoFeedback(const char *line1,const char *line2,bool success,const char *key){
+  display.displayShowMessage(line1,line2,success?LCD_SUCCESS:LCD_MESSAGE);
+  snprintf(demoFeedbackKey,sizeof(demoFeedbackKey),"%s",key?key:"");
+  demoFeedbackStage=1;demoFeedbackAt=millis();finishFeedback(success);
+}
 static void attendanceAction(uint16_t templateId){
   StudentRecord student{};
   if(!backend.resolveTemplate(templateId,student)){Serial.printf("Unknown/unmapped sensor template %u; no identity assigned.\n",templateId);display.displayShowMessage("EMPREINTE","INCONNU",LCD_REJECTED);hardware.buzzerUnauthorized();finishFeedback(false);return;}
@@ -202,8 +190,14 @@ static void attendanceAction(uint16_t templateId){
       Serial.println("MOCK attendance simulated; no server confirmation.");
       finishFeedback(false);
 #else
-      { const char *who=reply.studentFirstName[0]?reply.studentFirstName:"PRESENCE";
-        display.displayShowMessage(who,reply.accessReview?"VOIR DIRECTION":"ENTREE OK",LCD_SUCCESS);hardware.buzzerSuccess();finishFeedback(true); }
+      if(!strcmp(reply.messageKey,"ENTRY_GRANTED")){
+        showDemoFeedback("YASSER","PRESENT",true,"ENTRY_GRANTED");hardware.buzzerSuccess();
+      }else if(!strcmp(reply.messageKey,"ATTENDANCE_CONFIRMED")){
+        showDemoFeedback("MOHAMED AMIN","PRESENT",true,"ATTENDANCE_CONFIRMED");hardware.buzzerSuccess();
+      }else{
+        const char *who=reply.studentFirstName[0]?reply.studentFirstName:"PRESENCE";
+        display.displayShowMessage(who,reply.accessReview?"VOIR DIRECTION":"ENTREE OK",LCD_SUCCESS);hardware.buzzerSuccess();finishFeedback(true);
+      }
 #endif
       break;
     }
@@ -217,7 +211,10 @@ static void attendanceAction(uint16_t templateId){
 #endif
       break;
     case AttendanceResult::PENDING: display.displayShowMessage("SCAN ENREGISTRE","EN ATTENTE",LCD_MESSAGE);Serial.println("PENDING: enregistrement local en attente de synchronisation, non confirme par Supabase.");hardware.buzzerPending();finishFeedback(false);break;
-    case AttendanceResult::REVIEW_REQUIRED: display.displayShowMessage(reply.previousLesson==PreviousLessonStatus::ABSENT?"ABSENT":(reply.studentFirstName[0]?reply.studentFirstName:"BLOQUE"),"VOIR DIRECTION",LCD_MESSAGE);Serial.println("REVIEW_REQUIRED: validation Direction requise avant un nouvel enregistrement.");hardware.buzzerPreviousAbsence();finishFeedback(false);break;
+    case AttendanceResult::REVIEW_REQUIRED:
+      if(!strcmp(reply.messageKey,"DENIED_REQUIRES_DIRECTOR")) showDemoFeedback("YASSER - ABSENT","ALLEZ A LA",false,"DENIED_REQUIRES_DIRECTOR");
+      else display.displayShowMessage(reply.previousLesson==PreviousLessonStatus::ABSENT?"ABSENT":(reply.studentFirstName[0]?reply.studentFirstName:"BLOQUE"),"VOIR DIRECTION",LCD_MESSAGE);
+      Serial.println("REVIEW_REQUIRED: validation Direction requise avant un nouvel enregistrement.");hardware.buzzerPreviousAbsence();finishFeedback(false);break;
     case AttendanceResult::REJECTED:
       { const bool noClass=!strcmp(reply.messageKey,"NO_ACTIVE_LESSON");
         const bool unknown=!strcmp(reply.messageKey,"UNKNOWN_TEMPLATE");
@@ -589,16 +586,35 @@ void loop(){
     if(enrollmentEvent==EnrollmentSyncEvent::NONE&&backend.syncPending(synced)){
       const bool accepted=synced.result==AttendanceResult::CONFIRMED||synced.result==AttendanceResult::DUPLICATE;
       const bool review=synced.result==AttendanceResult::REVIEW_REQUIRED || synced.accessReview;
-      display.displayShowMessage(review?"SYNC A VALIDER":accepted?"SYNC CONFIRMEE":"SYNC REFUSEE",
-        review?"VOIR DIRECTION":accepted?"PRESENCE EN LIGNE":"VOIR DIRECTION",
-        review?LCD_MESSAGE:accepted?LCD_SUCCESS:LCD_REJECTED);
-      if(review)hardware.buzzerPreviousAbsence();else if(accepted)hardware.buzzerSuccess();else hardware.buzzerUnauthorized();
-      finishFeedback(accepted&&!review);
+      if(review&&!strcmp(synced.messageKey,"DENIED_REQUIRES_DIRECTOR")){
+        showDemoFeedback("YASSER - ABSENT","ALLEZ A LA",false,"DENIED_REQUIRES_DIRECTOR");
+        hardware.buzzerPreviousAbsence();
+      }else if(accepted&&!strcmp(synced.messageKey,"ENTRY_GRANTED")){
+        showDemoFeedback("YASSER","PRESENT",true,"ENTRY_GRANTED");hardware.buzzerSuccess();
+      }else if(accepted&&!strcmp(synced.messageKey,"ATTENDANCE_CONFIRMED")){
+        showDemoFeedback("MOHAMED AMIN","PRESENT",true,"ATTENDANCE_CONFIRMED");hardware.buzzerSuccess();
+      }else{
+        display.displayShowMessage(review?"SYNC A VALIDER":accepted?"SYNC CONFIRMEE":"SYNC REFUSEE",
+          review?"VOIR DIRECTION":accepted?"PRESENCE EN LIGNE":"VOIR DIRECTION",
+          review?LCD_MESSAGE:accepted?LCD_SUCCESS:LCD_REJECTED);
+        if(review)hardware.buzzerPreviousAbsence();else if(accepted)hardware.buzzerSuccess();else hardware.buzzerUnauthorized();
+        finishFeedback(accepted&&!review);
+      }
     }
   }
   if(armedDeleteId&&millis()-deleteArmedAt>15000){armedDeleteId=0;deleteArmedAt=0;Serial.println("Deletion request expired; template retained.");}
   if(recoveryArmedAt&&millis()-recoveryArmedAt>15000){armedRecoveryEvent[0]='\0';recoveryArmedAt=0;Serial.println("Quarantined event recovery expired; event retained.");}
-  if(millis()-lastEventAt>3000&&display.state()!=LCD_IDLE&& !enrollmentActive){infoPage=0;hardware.setLeds(false,false);showIdle();}
+  if(demoFeedbackStage&&millis()-demoFeedbackAt>1500){
+    if(demoFeedbackStage==1){
+      if(millis()-lastEventAt>1500){
+        if(!strcmp(demoFeedbackKey,"DENIED_REQUIRES_DIRECTOR")) display.displayShowMessage("DIRECTION","",LCD_MESSAGE);
+        else if(!strcmp(demoFeedbackKey,"ENTRY_GRANTED")) display.displayShowMessage("ACCES AUTORISE","",LCD_SUCCESS);
+        else display.displayShowMessage("BIENVENUE !","",LCD_SUCCESS);
+        demoFeedbackStage=2;demoFeedbackAt=millis();lastEventAt=millis();
+      }
+    }else demoFeedbackStage=0;
+  }
+  if(millis()-lastEventAt>3000&&display.state()!=LCD_IDLE&& !enrollmentActive){infoPage=0;demoFeedbackStage=0;hardware.setLeds(false,false);showIdle();}
   if(display.state()==LCD_IDLE&&millis()-lastIdleRefresh>1000){showIdle();lastIdleRefresh=millis();}
   if(enrollmentActive||!fingerprint.ready()){delay(10);return;}
   const uint8_t image=fingerprint.scan();

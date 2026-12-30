@@ -12,11 +12,13 @@ const url=env.SMART_SCHOOL_TEST_SUPABASE_URL||'';
 const key=env.SMART_SCHOOL_TEST_SUPABASE_PUBLISHABLE_KEY||'';
 const ref=env.SMART_SCHOOL_TEST_PROJECT_REF||'';
 let parsed=null;try{parsed=new URL(url);}catch{}
-const safe=Boolean(parsed&&parsed.protocol==='https:'&&parsed.hostname===`${ref}.supabase.co`&&ref!=='dnkaxkxncgnrgijrmstx'&&!url.toLowerCase().includes('mounaelkhattar2-stack')&&key);
+const allowedRef='exqhvfcgdiboilmnptvc';
+const allowedUrl=`https://${allowedRef}.supabase.co`;
+const safe=Boolean(ref===allowedRef&&url===allowedUrl&&parsed?.protocol==='https:'&&parsed.hostname===`${allowedRef}.supabase.co`&&!parsed.username&&!parsed.password&&!parsed.port&&parsed.pathname==='/'&&!parsed.search&&!parsed.hash&&key);
 const config=`window.SMART_SCHOOL_TEST_CONFIG=${JSON.stringify({environment:'TEST',url:safe?url:'',publishableKey:safe?key:''})};\n`;
 fs.rmSync(out,{recursive:true,force:true});
 fs.cpSync(source,out,{recursive:true});
 fs.writeFileSync(path.join(out,'supabase-config.js'),config);
-for(const [dir,file] of [['admin','admin.html'],['parent','parent.html'],['teacher','enseignant.html'],['change-password','change-password.html']]){const target=path.join(out,dir);fs.mkdirSync(target,{recursive:true});fs.copyFileSync(path.join(source,file),path.join(target,'index.html'));}
+for(const [dir,file] of [['admin','admin.html'],['parent','parent.html'],['teacher','enseignant.html'],['change-password','change-password.html']]){const target=path.join(out,dir);fs.mkdirSync(target,{recursive:true});const html=fs.readFileSync(path.join(source,file),'utf8').replace('<base href="./">','<base href="../">');fs.writeFileSync(path.join(target,'index.html'),html);}
 fs.writeFileSync(path.join(out,'.nojekyll'),'');
 console.log(`SMART SCHOOL TEST website build complete: five routes emitted; TEST backend ${safe?'configured':'unconfigured and fail-closed'}.`);

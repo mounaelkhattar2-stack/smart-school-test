@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import bcrypt from 'npm:bcryptjs@3.0.2';
 const url = Deno.env.get('SUPABASE_URL') || '';
 const testMode = Deno.env.get('SMART_SCHOOL_TEST_MODE') === 'true';
-if (!testMode || url.includes('dnkaxkxncgnrgijrmstx') || url.includes('mounaelkhattar2-stack')) throw new Error('TEST-only backend configuration required.');
+if (!testMode || url !== 'https://exqhvfcgdiboilmnptvc.supabase.co') throw new Error('Exact TEST project configuration required.');
 const serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
 if(!url||!serviceKey)throw new Error('Required Edge Function secrets are missing.');
 const cors={'Access-Control-Allow-Origin':(Deno.env.get('SMART_SCHOOL_TEST_ALLOWED_ORIGIN') || 'http://127.0.0.1:5173'),'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};

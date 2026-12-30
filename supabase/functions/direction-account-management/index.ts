@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const url = Deno.env.get('SUPABASE_URL') || '';
 const testMode = Deno.env.get('SMART_SCHOOL_TEST_MODE') === 'true';
-if (!testMode || url.includes('dnkaxkxncgnrgijrmstx') || url.includes('mounaelkhattar2-stack')) throw new Error('TEST-only backend configuration required.');
+if (!testMode || url !== 'https://exqhvfcgdiboilmnptvc.supabase.co') throw new Error('Exact TEST project configuration required.');
 const anonKey=Deno.env.get('SUPABASE_ANON_KEY')||'';
 const serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
 if(!url||!anonKey||!serviceKey)throw new Error('Required Edge Function secrets are missing.');

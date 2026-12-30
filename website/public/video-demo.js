@@ -69,10 +69,10 @@
         body = '<p class="video-demo-error">Ce compte parent n’est pas lié à l’élève de la démonstration.</p>';
       } else {
         const previous = attendanceFor(state.yasser_student_id, state.previous_occurrence_id);
-        body = `<p class="video-demo-session">${esc(state.class_id)} · ${esc(dateLabel(state.current_date))}</p>
+        body = `<p class="video-demo-session">${esc(state.class_id)} · ${esc(dateLabel(state.demo_current_date))}</p>
           <table class="video-demo-table"><thead><tr><th>Séance</th><th>Date</th><th>Présence</th><th>Heure</th></tr></thead><tbody>
           <tr><td>Séance précédente</td><td>${esc(dateLabel(state.previous_date))}</td><td><span class="video-demo-status ${previous?.status === 'ABSENT' ? 'is-absent' : 'is-present'}">${esc(statusText(previous?.status))}</span></td><td>—</td></tr>
-          <tr><td>Séance actuelle</td><td>${esc(dateLabel(state.current_date))}</td><td><span class="video-demo-status ${current?.status === 'PRESENT' ? 'is-present' : current?.status === 'ABSENT' ? 'is-absent' : 'is-pending'}">${esc(statusText(current?.status))}</span></td><td>${esc(timeLabel(current?.recorded_at))}</td></tr>
+          <tr><td>Séance actuelle</td><td>${esc(dateLabel(state.demo_current_date))}</td><td><span class="video-demo-status ${current?.status === 'PRESENT' ? 'is-present' : current?.status === 'ABSENT' ? 'is-absent' : 'is-pending'}">${esc(statusText(current?.status))}</span></td><td>${esc(timeLabel(current?.recorded_at))}</td></tr>
           </tbody></table>`;
       }
     } else {
@@ -83,7 +83,7 @@
         const cls = label.includes('PRÉSENT') ? 'is-present' : label.includes('ABSENT') ? 'is-absent' : 'is-pending';
         return `<tr><td>${esc(student?.full_name || expected.name)}</td><td><span class="video-demo-status ${cls}">${esc(label)}</span></td><td>${esc(timeLabel(record?.recorded_at))}</td></tr>`;
       }).join('');
-      body = `<p class="video-demo-session">TEST-CLASS-01 · ${esc(dateLabel(state.current_date))}</p>
+      body = `<p class="video-demo-session">TEST-CLASS-01 · ${esc(dateLabel(state.demo_current_date))}</p>
         <table class="video-demo-table"><thead><tr><th>Élève</th><th>Présence</th><th>Heure</th></tr></thead><tbody>${rows}</tbody></table>`;
       if (profile.role === 'DIRECTION') {
         const canAuthorize = Boolean(latestDenied) && !yasserPresent && !authorizedPending && data.pendingDecision?.status === 'EN_ATTENTE';
@@ -112,7 +112,7 @@
 
   async function loadData() {
     const { data: state, error: stateError } = await db.from('video_demo_state')
-      .select('demo_id,class_id,device_id,lesson_id,yasser_student_id,previous_occurrence_id,current_occurrence_id,previous_date,current_date,reset_at')
+      .select('demo_id,class_id,device_id,lesson_id,yasser_student_id,previous_occurrence_id,current_occurrence_id,previous_date,demo_current_date,reset_at')
       .eq('demo_id', 'SMART_SCHOOL_TEST_VIDEO_DEMO').maybeSingle();
     if (stateError || !state) throw new Error('La session vidéo TEST n’est pas initialisée.');
     const ids = profile.role === 'PARENT' ? [profile.student_id] : expectedStudents.map(student => student.id);
@@ -148,7 +148,7 @@
     if (profile.role !== 'PARENT') {
       const { data: events, error: eventsError } = await db.from('entry_decision_events')
         .select('decision_id,action,created_at,authorized_lesson_id,authorized_lesson_date')
-        .eq('authorized_lesson_id', state.lesson_id).eq('authorized_lesson_date', state.current_date)
+        .eq('authorized_lesson_id', state.lesson_id).eq('authorized_lesson_date', state.demo_current_date)
         .order('created_at', { ascending: false }).limit(20);
       if (eventsError) throw new Error('L’historique d’autorisation n’est pas disponible.');
       decisionEvents = events || [];

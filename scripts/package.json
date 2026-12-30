@@ -1,0 +1,11 @@
+{
+  "name": "smart-school-test-seed",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "node --env-file=../config/.env seed-test-data.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.0"
+  }
+}

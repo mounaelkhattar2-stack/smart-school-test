@@ -1,27 +1,76 @@
 # Configuration required
 
+## Current TEST software status
+
+- Supabase project: `SMART SCHOOL TEST` (`exqhvfcgdiboilmnptvc`).
+- All 22 published migrations, including `20261230203738_attendance_video_demo`, have been applied successfully.
+- These Edge Functions are deployed and ACTIVE with JWT verification: `device-attendance`, `direction-account-management`, and `video-demo-management`.
+- The website source contains the TEST project URL and its publishable key. The build script preserves this known TEST config when no local website `.env` is present.
+- The GitHub Actions Pages workflow is present. GitHub Pages must be configured to use **GitHub Actions** as its source before the site can deploy.
+- Demo accounts and student/session seed data have **not** been created yet. No physical ESP32 operation has occurred.
+
 ## Public examples and private local values
 
-`config/.env.example`, `website/.env.example`, `firmware/.../secrets.example.h`, and `config/fingerprint-mappings.example.json` are placeholder/example files intended for source control. They contain no live project keys or real identity-to-slot assignments.
+The published `config/.env.example` contains the TEST URL, publishable key, TEST ref, the deliberately public shared demo password, and placeholders for private service/device credentials. Copy it to `config/.env` locally and fill in the TEST-only service-role key and a unique device password. Never commit `config/.env`, `website/.env`, real `secrets.h`, or the private fingerprint mapping file.
 
-Keep the real local mapping in `config/fingerprint-mappings.json`; it is ignored by Git and was preserved. The seed script reads that file, not the fictional example. Keep private Supabase service credentials, device password and browser build configuration in ignored local `.env` files or the existing local `secrets.h`. The demo dashboard password is intentionally public and shared by the three TEST accounts; never reuse it for personal accounts. Never put a service-role key into the website config or firmware source.
+Keep the local mapping in `config/fingerprint-mappings.json`; it is ignored by Git and intentionally remains on your computer. The seed script reads this exact file, not the fictional public example. It validates two students, five unique valid template slots per student, and the TEST device ID. No fingerprint template bytes are uploaded.
+
+The dashboard password is intentionally public and shared by the three fictional TEST accounts:
+- Direction: `directeur`
+- Teacher: `maitre`
+- Parent: `parent`
+- Password for all three: `12345678`
+
+Never reuse this password for personal accounts. The device account has a separate long password and is not a dashboard login.
 
 ## Exact seed project restriction
 
-The seed script accepts only project ref `exqhvfcgdiboilmnptvc` and URL `https://exqhvfcgdiboilmnptvc.supabase.co`. It validates the ref and URL independently, checks HTTPS and rejects URL credentials, ports, paths, query strings and fragments. Production and every other project are rejected. `SMART_SCHOOL_TEST_MODE=true` and `SMART_SCHOOL_TEST_SEED_CONFIRM=I_UNDERSTAND_TEST_ONLY` remain required.
+The seed script accepts only project ref `exqhvfcgdiboilmnptvc` and URL `https://exqhvfcgdiboilmnptvc.supabase.co`. It validates both independently and refuses every other project. It also requires:
+- `SMART_SCHOOL_TEST_MODE=true`
+- `SMART_SCHOOL_TEST_SEED_CONFIRM=I_UNDERSTAND_TEST_ONLY`
+- A private TEST service-role key
+- `SMART_SCHOOL_TEST_SHARED_PASSWORD=12345678`
+- A separate device password of at least 24 characters
+- The ignored local fingerprint mapping file
 
-Create the separate Supabase project, apply the isolated migration chain through an authorized process, and configure only its own Edge Function secrets. The seed script is not run as part of this work. It refuses a non-empty target and attempts compensating cleanup if an insert fails; because Auth and REST writes cannot share one transaction, inspect the TEST project if it reports incomplete rollback.
+The seed refuses a non-empty target across its protected TEST tables. It creates three human Auth accounts, one machine-only Auth identity, exactly two TEST students, the TEST class and teacher, device registration, the private slot mappings, Parent-to-Yasser link, and the previous/current demonstration attendance records. It then initializes the video-demo state using the Director account. A failed seed attempts reverse-order cleanup and reports if rollback is incomplete.
 
-The public mapping example is fictional. For local TEST operation, the seed reads the existing private mapping manifest and validates two TEST students with five unique, valid sensor slots each. It does not copy slot assignments into tracked source. The seed prepares two students, one class, three human profiles, one machine-only device identity, the TEST device registration, pilot rows and mappings. The Parent attaches only to Yasser; RLS keeps Mohamed Amin out of the Parent account. Teacher and Director can access both students through their existing roles.
+## Run the software seed (no hardware)
 
-For the three human accounts, the seed script reads `SMART_SCHOOL_TEST_SHARED_PASSWORD` from ignored local `config/.env` and assigns it to `directeur`, `maitre`, and `parent`. The isolated TEST script accepts a minimum of eight characters. No accounts were created and the seed remains unexecuted; each person who uses the seed must configure the separate TEST project and its private service credentials first.
+From the repository root in PowerShell:
 
-## Persistent video demonstration
+```powershell
+Copy-Item .\config\.env.example .\config\.env
+notepad .\config\.env
+npm install --prefix scripts
+npm --prefix scripts run seed
+```
 
-The additive migration `20261230203738_attendance_video_demo.sql` adds a single RLS-protected demo-state row and service-only functions. It reuses existing attendance, scan, hold, decision, authorization and audit tables. The `video-demo-management` Edge Function authenticates the caller and checks the active `DIRECTION` role from `profiles`; it exposes only the Yasser authorization action and a confirmed demo reset. The device attendance Edge Function calls the demo RPC, which resolves the recognized sensor slot against the TEST device mapping on the server.
+Before running, replace `PASTE_TEST_ONLY_SERVICE_ROLE_KEY_HERE` with the service-role/secret key from the **SMART SCHOOL TEST** project dashboard only. Generate a separate random device password (at least 24 characters) and put it in `SMART_SCHOOL_TEST_DEVICE_PASSWORD`. Keep both values inside ignored `config/.env`. Confirm that `config/fingerprint-mappings.json` exists locally. The script never prints the private mapping values or service key.
 
-At reset, the previous session is Mohamed Amin `PRESENT` and Yasser `ABSENT`; the current session starts Mohamed Amin `NOT_RECORDED` and Yasser `ABSENT`. A denied Yasser scan is stored and does not change attendance. Direction authorization is recorded separately and leaves him waiting for a new fingerprint scan. Only the subsequent server-confirmed scan changes the current record to `PRESENT`. The Parent dashboard reads only the linked Yasser rows and retains the previous absence.
+The script uses the pinned dependency in `scripts/package.json` and loads `config/.env` through Node's `--env-file` option. It does not enroll, erase, overwrite, read, or otherwise contact the physical AS608 sensor.
 
-Teacher, Direction and Parent dashboards read persisted attendance and subscribe to Supabase Realtime. The UI does not manufacture attendance status. The private local mapping file supplies the existing AS608 template assignments to the TEST seed mechanism; the firmware sends a recognized slot ID and never embeds student IDs, slot mappings, template bytes, or service credentials. The TEST firmware displays `POSEZ VOTRE / DOIGT` at idle and displays success only after a server-confirmed receipt.
+## Edge Function environment
 
-Before the demo can run, create and configure the separate project at the exact ref and URL above, apply the TEST migrations, configure its Edge Function secrets, build with local TEST-only firmware/browser settings, and explicitly run the guarded seed. This task has not run the seed, applied migrations, contacted Supabase, checked the device, or uploaded firmware. Without those steps the dashboards and terminal cannot show live records.
+The deployed functions require the custom Edge Function secret `SMART_SCHOOL_TEST_MODE=true`. Set it in the **SMART SCHOOL TEST** Supabase Dashboard under Edge Functions secrets (or via the Supabase CLI while linked to this exact TEST project). Supabase's built-in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are consumed by the deployed functions; never put the service-role key in the website or firmware.
+
+For local website testing, `website/.env.example` contains only the URL, publishable key and TEST ref. The publishable key is meant for browser use; RLS remains the data access boundary.
+
+## Persistent video workflow
+
+After the seed is complete:
+
+- Previous session: Mohamed Amin `PRESENT`; Yasser `ABSENT`.
+- Current session starts: Mohamed Amin `NOT_RECORDED`; Yasser `ABSENT`.
+- Yasser's first valid scan is saved as denied and leaves him absent.
+- Direction authorizes the pending entry; this records authorization but does not mark him present.
+- Yasser's next valid scan changes the current session to `PRESENT`.
+- Teacher and Direction read the same records; Parent reads only Yasser's linked history, preserving the previous absence.
+
+The dashboards subscribe to Supabase Realtime. The firmware source idles at `POSEZ VOTRE / DOIGT` and displays success only after a server-confirmed receipt.
+
+## GitHub Pages
+
+The TEST repository has `.github/workflows/deploy-test-pages.yml`. In GitHub, open **Settings → Pages → Build and deployment** and choose **GitHub Actions** as the source. Then run the workflow from **Actions → Deploy SMART SCHOOL TEST website → Run workflow**, or push a change under `website/`. This deployment is only for the separate TEST repository.
+
+No firmware upload or physical hardware verification is part of the software setup.

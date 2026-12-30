@@ -11,10 +11,10 @@ create table public.video_demo_state (
   previous_occurrence_id text not null references public.lesson_occurrences(occurrence_id) on delete restrict,
   current_occurrence_id text not null references public.lesson_occurrences(occurrence_id) on delete restrict,
   previous_date date not null,
-  current_date date not null,
+  demo_current_date date not null,
   reset_at timestamptz not null,
   reset_by uuid not null references public.profiles(id) on delete restrict,
-  check (previous_date < current_date),
+  check (previous_date < demo_current_date),
   check (device_id = 'SMART-SCHOOL-TEST-DEVICE-01'),
   check (class_id = 'TEST-CLASS-01'),
   check (lesson_id = 'TEST-LESSON-VIDEO'),
@@ -176,7 +176,7 @@ begin
       'VIDEO_DEMO_FIXTURE', null, 'VIDEO_DEMO_FIXTURE');
 
   insert into public.video_demo_state(demo_id, class_id, device_id, lesson_id, yasser_student_id,
-    previous_occurrence_id, current_occurrence_id, previous_date, current_date, reset_at, reset_by)
+    previous_occurrence_id, current_occurrence_id, previous_date, demo_current_date, reset_at, reset_by)
   values('SMART_SCHOOL_TEST_VIDEO_DEMO', 'TEST-CLASS-01', device_row.device_id, lesson_row.lesson_id,
     yasser.student_id, previous_id, current_id, previous_date, demo_date, now_at, actor_id);
 
@@ -232,7 +232,7 @@ begin
     order by d.decided_at desc nulls first, d.decision_id limit 1 for update;
   if not found then raise exception 'TEST return decision is missing' using errcode = 'P0002'; end if;
   if decision.status = 'AUTORISEE' and decision.authorized_lesson_id = state_row.lesson_id
-    and decision.authorized_lesson_date = state_row.current_date
+    and decision.authorized_lesson_date = state_row.demo_current_date
     and not exists(select 1 from public.attendance_authorizations z
       where z.decision_id = decision.decision_id) then
     return jsonb_build_object('status', 'AUTHORIZED_PENDING_SCAN', 'decision_id', decision.decision_id);
@@ -241,7 +241,7 @@ begin
     raise exception 'The TEST authorization request is no longer pending' using errcode = '23505';
   end if;
   update public.entry_decisions set status = 'AUTORISEE', direction_decision = 'AUTORISEE',
-    authorized_lesson_id = state_row.lesson_id, authorized_lesson_date = state_row.current_date,
+    authorized_lesson_id = state_row.lesson_id, authorized_lesson_date = state_row.demo_current_date,
     authorized_by = actor_id, decided_at = now_at,
     reason = 'Autorisation TEST vidéo; présence en attente d’un nouveau scan AS608.'
     where decision_id = decision.decision_id;
@@ -249,7 +249,7 @@ begin
     authorized_lesson_id, authorized_lesson_date, created_at, source)
   values(gen_random_uuid()::text, decision.decision_id, 'AUTORISEE',
     'Autorisation TEST; le passage attend le prochain scan par empreinte.', actor_id,
-    state_row.lesson_id, state_row.current_date, now_at, 'VIDEO_DEMO');
+    state_row.lesson_id, state_row.demo_current_date, now_at, 'VIDEO_DEMO');
   insert into public.audit_log(event_id, actor_user_id, action, entity_type, entity_id, created_at)
   values(gen_random_uuid()::text, actor_id, 'VIDEO_DEMO_ENTRY_AUTHORIZED', 'entry_decision',
     decision.decision_id, now_at);
@@ -359,7 +359,7 @@ begin
           where d.absence_attendance_id = 'ATT-TEST-VIDEO-PREV-YASSER'
             and d.student_id = student_row.student_id and d.class_id = state_row.class_id
             and d.status = 'AUTORISEE' and d.authorized_lesson_id = state_row.lesson_id
-            and d.authorized_lesson_date = state_row.current_date and d.authorized_by is not null
+            and d.authorized_lesson_date = state_row.demo_current_date and d.authorized_by is not null
             and d.decided_at <= p_scanned_at
             and not exists(select 1 from public.attendance_authorizations z where z.decision_id = d.decision_id)
           order by d.decided_at desc, d.decision_id limit 1 for update;
@@ -378,7 +378,7 @@ begin
             authorized_lesson_id, authorized_lesson_date, created_at, source)
           values(gen_random_uuid()::text, decision_row.decision_id, 'RETOUR_EFFECTUE',
             'Présence confirmée par scan AS608 après autorisation Direction.', null,
-            state_row.lesson_id, state_row.current_date, now_at, 'VIDEO_DEMO');
+            state_row.lesson_id, state_row.demo_current_date, now_at, 'VIDEO_DEMO');
           insert into public.audit_log(event_id, actor_user_id, action, entity_type, entity_id, created_at)
           values(gen_random_uuid()::text, null, 'VIDEO_DEMO_ENTRY_GRANTED', 'attendance',
             attendance_row.attendance_id, now_at);

@@ -1,7 +1,11 @@
 'use strict';
 (() => {
-  const db = window.smartSchoolSupabase;
-  if (!db) return;
+  const db = new Proxy(Object.create(null), { get(_target, property) {
+    const client = window.getSmartSchoolSupabase?.();
+    if (!client) throw new Error(window.smartSchoolTestConfigError || 'Client Supabase TEST indisponible. Vérifiez la configuration TEST puis rechargez la page.');
+    const value = client[property];
+    return typeof value === 'function' ? value.bind(client) : value;
+  } });
 
   const expectedStudents = [
     { id: 'TEST-STUDENT-MOHAMED-AMINE', name: 'Mohamed Amin' },
@@ -212,8 +216,8 @@
       }
       channel.subscribe();
       window.addEventListener('pagehide', () => { if (channel) db.removeChannel(channel); }, { once: true });
-    } catch {
-      root.innerHTML = '<section class="video-demo-panel"><h2>Démonstration par empreinte</h2><p class="video-demo-error">La session de la démonstration n’est pas disponible.</p></section>';
+    } catch (error) {
+      root.innerHTML = `<section class="video-demo-panel"><h2>Démonstration par empreinte</h2><p class="video-demo-error">${esc(error.message || 'Client Supabase TEST ou session de démonstration indisponible.')}</p></section>`;
     }
   }
 

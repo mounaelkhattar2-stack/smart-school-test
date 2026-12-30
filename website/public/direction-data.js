@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const db=window.smartSchoolSupabase;
+  const db=new Proxy(Object.create(null),{get(_target,property){const client=window.getSmartSchoolSupabase?.();if(!client)throw new Error(window.smartSchoolTestConfigError||'Client Supabase TEST indisponible. Vérifiez la configuration TEST puis rechargez la page.');const value=client[property];return typeof value==='function'?value.bind(client):value;}});
   const days=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
   async function rows(table,select='*',build=q=>q){let q=build(db.from(table).select(select));const {data,error}=await q;if(error)throw error;return data||[];}
   async function allRows(table,select='*'){const result=[];for(let offset=0;;offset+=1000){const {data,error}=await db.from(table).select(select).order('attendance_id').range(offset,offset+999);if(error)throw error;result.push(...(data||[]));if(!data||data.length<1000)return result;}}

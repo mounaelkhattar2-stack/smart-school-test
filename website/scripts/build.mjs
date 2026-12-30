@@ -15,13 +15,20 @@ let embedded={};
 try {
   const text=fs.readFileSync(existingConfigPath,'utf8');
   const match=text.match(/^\s*window\.SMART_SCHOOL_TEST_CONFIG\s*=\s*(\{[\s\S]*?\})\s*;\s*$/);
-  if(match) embedded=JSON.parse(match[1]);
+  if(match) {
+    try {
+      embedded=JSON.parse(match[1]);
+    } catch {
+      const readStringField=name=>match[1].match(new RegExp(`\\b${name}\\s*:\\s*(['"])(.*?)\\1`))?.[2]||'';
+      embedded={environment:readStringField('environment'),url:readStringField('url'),publishableKey:readStringField('publishableKey')};
+    }
+  }
 } catch {}
 const url=env.SMART_SCHOOL_TEST_SUPABASE_URL||embedded.url||'';
 const key=env.SMART_SCHOOL_TEST_SUPABASE_PUBLISHABLE_KEY||embedded.publishableKey||'';
 const ref=env.SMART_SCHOOL_TEST_PROJECT_REF||allowedRef;
 let parsed=null;try{parsed=new URL(url);}catch{}
-const safe=Boolean(ref===allowedRef&&url===allowedUrl&&parsed?.protocol==='https:'&&parsed.hostname===`${allowedRef}.supabase.co`&&!parsed.username&&!parsed.password&&!parsed.port&&parsed.pathname==='/'&&!parsed.search&&!parsed.hash&&key);
+const safe=Boolean(ref===allowedRef&&url===allowedUrl&&parsed?.protocol==='https:'&&parsed.hostname===`${allowedRef}.supabase.co`&&!parsed.username&&!parsed.password&&!parsed.port&&parsed.pathname==='/'&&!parsed.search&&!parsed.hash&&key.startsWith('sb_publishable_'));
 const config=`window.SMART_SCHOOL_TEST_CONFIG=${JSON.stringify({environment:'TEST',url:safe?url:'',publishableKey:safe?key:''})};\n`;
 fs.rmSync(out,{recursive:true,force:true});
 fs.cpSync(source,out,{recursive:true});

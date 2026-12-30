@@ -1,5 +1,5 @@
 'use strict';
-const db=window.smartSchoolSupabase,root=document.querySelector('#parent-content');
+const db=new Proxy(Object.create(null),{get(_target,property){const client=window.getSmartSchoolSupabase?.();if(!client)throw new Error(window.smartSchoolTestConfigError||'Client Supabase TEST indisponible. Vérifiez la configuration TEST puis rechargez la page.');const value=client[property];return typeof value==='function'?value.bind(client):value;}}),root=document.querySelector('#parent-content');
 const days=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
 const slots=[['M1','08:00','09:00'],['M2','09:00','10:00'],['M3','10:00','11:00'],['M4','11:00','12:00'],['S1','14:00','15:00'],['S2','15:00','16:00'],['S3','16:00','17:00'],['S4','17:00','18:00']];
 let session=null,profile=null,child=null,lessons=[],attendance=[],corrections=[],explanations=[],documents=[],weekStart='',channel=null,tab='timetable';

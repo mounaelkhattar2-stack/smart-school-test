@@ -43,8 +43,9 @@ function message(id,text,success=false){const target=document.getElementById(id)
 async function directionQuery(url,options={}){return window.directionData(url,options);}
 
 function showSession(user){
-  const destination={DIRECTION:window.smartSchoolPath('admin/'),TEACHER:window.smartSchoolPath('teacher/'),PARENT:window.smartSchoolPath('parent/')}[user.role];
-  if(destination&&!window.location.pathname.startsWith(destination)){window.location.replace(destination);return;}
+  const destination={DIRECTION:'admin.html',TEACHER:'enseignant.html',PARENT:'parent.html'}[user.role];
+  const currentPage=window.location.pathname.split('/').pop();
+  if(destination&&currentPage!==destination){window.location.replace(window.smartSchoolPath(destination));return;}
   if(user.role==='DIRECTION'){
     if(loginCard)loginCard.hidden=true;const footer=document.querySelector('footer');if(footer)footer.hidden=true;if(adminApp)adminApp.hidden=false;state.user=user;
     document.querySelector('#admin-user-name').textContent=user.fullName||'Direction';

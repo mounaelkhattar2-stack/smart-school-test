@@ -26,6 +26,5 @@ const config=`window.SMART_SCHOOL_TEST_CONFIG=${JSON.stringify({environment:'TES
 fs.rmSync(out,{recursive:true,force:true});
 fs.cpSync(source,out,{recursive:true});
 fs.writeFileSync(path.join(out,'supabase-config.js'),config);
-for(const [dir,file] of [['admin','admin.html'],['parent','parent.html'],['teacher','enseignant.html'],['change-password','change-password.html']]){const target=path.join(out,dir);fs.mkdirSync(target,{recursive:true});const html=fs.readFileSync(path.join(source,file),'utf8').replace('<base href="./">','<base href="../">');fs.writeFileSync(path.join(target,'index.html'),html);}
 fs.writeFileSync(path.join(out,'.nojekyll'),'');
-console.log(`SMART SCHOOL TEST website build complete: five routes emitted; TEST backend ${safe?'configured':'unconfigured and fail-closed'}.`);
+console.log(`SMART SCHOOL TEST website build complete: direct HTML routes emitted; TEST backend ${safe?'configured':'unconfigured and fail-closed'}.`);
